@@ -88,7 +88,7 @@ add_action('plugins_loaded', function() {
      * Plugin Updater
      */
     new \FlutterwaveFluentCart\PluginManager\Updater(
-        'https://fluentcart.com/',
+        'https://api.fluentcart.com/addons',
         FLUTTERWAVE_FCT_PLUGIN_FILE,
         array(
             'version'           => FLUTTERWAVE_FCT_VERSION,

@@ -2,9 +2,9 @@
 Contributors: techjewel
 Tags: flutterwave, payment gateway, ecommerce, subscriptions, africa payments
 Requires at least: 5.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 

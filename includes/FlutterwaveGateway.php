@@ -260,7 +260,7 @@ class FlutterwaveGateway extends AbstractPaymentGateway
 
         return [
             'title'       => __('Webhook URL', 'flutterwave-for-fluent-cart'),
-            'webhook_url' => esc_html($webhook_url),
+            'webhook_url' => esc_url_raw($webhook_url),
             'description' => __('You should configure your webhook URL in your Flutterwave Dashboard.', 'flutterwave-for-fluent-cart'),
             'steps'       => [
                 'title' => __('How to configure?', 'flutterwave-for-fluent-cart'),

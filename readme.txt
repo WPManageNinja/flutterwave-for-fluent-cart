@@ -34,7 +34,7 @@ Flutterwave for FluentCart is a payment gateway addon that integrates Flutterwav
 
 = Supported Currencies =
 
-NGN, USD, EUR, GBP, GHS, KES, ZAR, TZS, UGX, RWF, XAF, XOF, ZMW, MWK, SLL, MZN, AED, EGP, MAD, INR, ETB
+NGN, USD, EUR, GBP, CAD, GHS, KES, ZAR, TZS, UGX, RWF, XAF, XOF, ZMW, MWK, SLL, MZN, AED, EGP, MAD, INR, ETB, ILS, JPY, KRW, MYR, PHP, SGD, THB, TRY, VND, XCD, XPF, YER, BRL, ARS
 
 = Requirements =
 

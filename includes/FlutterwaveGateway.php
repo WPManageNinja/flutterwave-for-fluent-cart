@@ -92,8 +92,159 @@ class FlutterwaveGateway extends AbstractPaymentGateway
         (new Webhook\FlutterwaveWebhook())->init();
         
         add_filter('fluent_cart/payment_methods/flutterwave_settings', [$this, 'getSettings'], 10, 2);
+        add_filter('fluent_cart/order/can_auto_cancel', [$this, 'confirmAutoCancel'], 10, 2);
+        add_filter('fluent_cart/order/can_auto_cancel', [$this, 'keepSwitchedOrder'], 999, 2);
+
+        // Transactions older than this can have popups that were never saved.
+        if (!get_option(FlutterwaveHelper::CHECKOUTS_SINCE_OPTION)) {
+            add_option(FlutterwaveHelper::CHECKOUTS_SINCE_OPTION, time());
+        }
 
         (new Confirmations\FlutterwaveConfirmations())->init();
+    }
+
+    /**
+     * Allow the cancel only when Flutterwave proves that no payment of this order
+     * succeeded and none can still succeed.
+     */
+    public function confirmAutoCancel($canCancel, $args)
+    {
+        $order = Arr::get($args, 'order');
+
+        if (!$order || $order->payment_method !== $this->methodSlug) {
+            return $canCancel;
+        }
+
+        $transactions = Arr::get($args, 'transactions', []);
+
+        if (!count($transactions)) {
+            return false;
+        }
+
+        foreach ($transactions as $transaction) {
+            if (!$this->isPaymentClosed($transaction)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * A switch to another gateway keeps the transaction row, so a Flutterwave checkout left
+     * open can still take a payment that the new gateway knows nothing about.
+     *
+     * @param bool  $canCancel
+     * @param array $args ['order' => Order, 'transactions' => OrderTransaction[]]
+     * @return bool
+     */
+    public function keepSwitchedOrder($canCancel, $args)
+    {
+        $order = Arr::get($args, 'order');
+
+        if (!$order || $order->payment_method === $this->methodSlug) {
+            return $canCancel;
+        }
+
+        foreach (Arr::get($args, 'transactions', []) as $transaction) {
+            if (Arr::get((array) $transaction->meta, FlutterwaveHelper::CHECKOUTS_META_KEY)) {
+                return false;
+            }
+        }
+
+        return $canCancel;
+    }
+
+    private function isPaymentClosed($transaction)
+    {
+        if ($transaction->payment_method !== $this->methodSlug || $transaction->vendor_charge_id) {
+            return false;
+        }
+
+        $mode = $transaction->payment_mode;
+        $createdAt = strtotime((string) $transaction->created_at);
+        $savedSince = (int) get_option(FlutterwaveHelper::CHECKOUTS_SINCE_OPTION);
+        $checkouts = Arr::get((array) $transaction->meta, FlutterwaveHelper::CHECKOUTS_META_KEY);
+
+        if (!in_array($mode, ['test', 'live'], true) || !$savedSince || !$createdAt || $createdAt < $savedSince || !$checkouts || !is_array($checkouts)) {
+            return false;
+        }
+
+        $txRefs = [];
+
+        foreach ($checkouts as $checkout) {
+            $txRef = (string) Arr::get($checkout, 'tx_ref');
+            $closesAt = (int) Arr::get($checkout, 'closes_at');
+
+            if (!$closesAt || $closesAt >= time() || !preg_match('/^[a-zA-Z0-9_-]+$/D', $txRef)) {
+                return false;
+            }
+
+            // Another account or mode took this payment, so the current key can't see it.
+            if (Arr::get($checkout, 'public_key') !== $this->settings->getPublicKey($mode)) {
+                return false;
+            }
+
+            $txRefs[$txRef] = $txRef;
+        }
+
+        foreach ($txRefs as $txRef) {
+            if (!$this->hasOnlyFailedAttempts($txRef, $mode, $createdAt)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * One tx_ref can hold several attempts and the verify endpoint returns only one,
+     * so the full list must agree with it.
+     */
+    private function hasOnlyFailedAttempts($txRef, $mode, $createdAt)
+    {
+        $secretKey = (string) $this->settings->getSecretKey($mode);
+
+        $verified = FlutterwaveAPI::getFlutterwaveObject('transactions/verify_by_reference', ['tx_ref' => $txRef], $secretKey);
+
+        if (is_wp_error($verified) || Arr::get($verified, 'status') !== 'success' || !$this->isFailedAttempt(Arr::get($verified, 'data'), $txRef)) {
+            return false;
+        }
+
+        $list = FlutterwaveAPI::getFlutterwaveObject('transactions', [
+            'tx_ref' => $txRef,
+            'from'   => gmdate('Y-m-d', $createdAt - DAY_IN_SECONDS),
+            'to'     => gmdate('Y-m-d', time() + DAY_IN_SECONDS),
+        ], $secretKey);
+
+        if (is_wp_error($list) || Arr::get($list, 'status') !== 'success') {
+            return false;
+        }
+
+        $attempts = Arr::get($list, 'data');
+
+        if (!$attempts || !is_array($attempts) || (int) Arr::get($list, 'meta.page_info.total') !== count($attempts)) {
+            return false;
+        }
+
+        foreach ($attempts as $attempt) {
+            if (!$this->isFailedAttempt($attempt, $txRef)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Only a card: a late bank transfer, USSD or mobile money payment may still
+     * arrive after Flutterwave marks the attempt failed.
+     */
+    private function isFailedAttempt($attempt, $txRef)
+    {
+        return Arr::get($attempt, 'tx_ref') === $txRef
+            && Arr::get($attempt, 'status') === 'failed'
+            && Arr::get($attempt, 'payment_type') === 'card';
     }
 
     /**

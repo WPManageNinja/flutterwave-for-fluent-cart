@@ -102,6 +102,9 @@ class FlutterwaveSubscriptions extends AbstractSubscriptionModule
                 'recurring_amount'    => FlutterwaveHelper::formatAmountForFlutterwave($subscription->recurring_total, $transaction->currency),
                 'is_renewal'          => $isRenewal ? 'yes' : 'no',
             ],
+            'configurations' => [
+                'session_duration' => FlutterwaveHelper::SESSION_DURATION_MINUTES,
+            ],
             'customizations' => [
                 'title'       => get_bloginfo('name'),
                 /* translators: %s: Subscription item name */
@@ -120,6 +123,7 @@ class FlutterwaveSubscriptions extends AbstractSubscriptionModule
             'subscription' => $subscription
         ]);
 
+        FlutterwaveHelper::saveCheckout($transaction, $inlineData);
 
         return [
             'status'       => 'success',

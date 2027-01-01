@@ -53,6 +53,9 @@ class FlutterwaveProcessor
                 'order_hash'       => $order->uuid,
                 'transaction_hash' => $transaction->uuid,
             ],
+            'configurations' => [
+                'session_duration' => FlutterwaveHelper::SESSION_DURATION_MINUTES,
+            ],
             'customizations' => [
                 'title'       => get_bloginfo('name'),
                 /* translators: %s: Order ID */
@@ -72,6 +75,7 @@ class FlutterwaveProcessor
             'transaction' => $transaction
         ]);
 
+        FlutterwaveHelper::saveCheckout($transaction, $inlineData);
 
         return [
             'status'       => 'success',

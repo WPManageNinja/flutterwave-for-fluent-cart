@@ -93,6 +93,7 @@ class FlutterwaveGateway extends AbstractPaymentGateway
         
         add_filter('fluent_cart/payment_methods/flutterwave_settings', [$this, 'getSettings'], 10, 2);
         add_filter('fluent_cart/order/can_auto_cancel', [$this, 'confirmAutoCancel'], 10, 2);
+        add_filter('fluent_cart/order/can_auto_cancel', [$this, 'keepSwitchedOrder'], 999, 2);
 
         (new Confirmations\FlutterwaveConfirmations())->init();
     }
@@ -122,6 +123,31 @@ class FlutterwaveGateway extends AbstractPaymentGateway
         }
 
         return true;
+    }
+
+    /**
+     * A switch to another gateway keeps the transaction row, so a Flutterwave checkout left
+     * open can still take a payment that the new gateway knows nothing about.
+     *
+     * @param bool  $canCancel
+     * @param array $args ['order' => Order, 'transactions' => OrderTransaction[]]
+     * @return bool
+     */
+    public function keepSwitchedOrder($canCancel, $args)
+    {
+        $order = Arr::get($args, 'order');
+
+        if (!$order || $order->payment_method === $this->methodSlug) {
+            return $canCancel;
+        }
+
+        foreach (Arr::get($args, 'transactions', []) as $transaction) {
+            if (Arr::get((array) $transaction->meta, FlutterwaveHelper::CHECKOUTS_META_KEY)) {
+                return false;
+            }
+        }
+
+        return $canCancel;
     }
 
     private function isPaymentClosed($transaction)

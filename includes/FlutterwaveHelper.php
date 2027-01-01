@@ -239,9 +239,6 @@ class FlutterwaveHelper
      */
     public static function saveCheckout(OrderTransaction $transaction, $checkoutArgs)
     {
-        // Transactions older than this can have popups that were never saved.
-        add_option(self::CHECKOUTS_SINCE_OPTION, time(), '', false);
-
         $minutes = Arr::get($checkoutArgs, 'configurations.session_duration');
         $hasLimit = is_numeric($minutes) && $minutes >= 1 && $minutes <= 1440;
 

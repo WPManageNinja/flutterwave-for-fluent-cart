@@ -95,6 +95,11 @@ class FlutterwaveGateway extends AbstractPaymentGateway
         add_filter('fluent_cart/order/can_auto_cancel', [$this, 'confirmAutoCancel'], 10, 2);
         add_filter('fluent_cart/order/can_auto_cancel', [$this, 'keepSwitchedOrder'], 999, 2);
 
+        // Transactions older than this can have popups that were never saved.
+        if (!get_option(FlutterwaveHelper::CHECKOUTS_SINCE_OPTION)) {
+            add_option(FlutterwaveHelper::CHECKOUTS_SINCE_OPTION, time());
+        }
+
         (new Confirmations\FlutterwaveConfirmations())->init();
     }
 
